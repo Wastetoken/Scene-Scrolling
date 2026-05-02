@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${projectName} • ScrollStudio Export</title>
+    <style>
+        body { margin: 0; background: #000; overflow-x: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: white; }
+        #app { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+    <!-- Dependencies -->
+     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>/three.js/r128/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>
+    <!-- FIX #10: DRACOLoader was missing — DRACO-compressed GLB models would
+         silently skip decompression even though the pipeline configures it. -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>
+    <!-- FIX #11: RoomEnvironment was missing — without it the PMREMGenerator
+         block in setupLighting() is skipped and all PBR materials render
+         without environment light, producing dark / incorrect surfaces. -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>
+    <script src="ScrollyPipeline.js" nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA="></script>
+</head>
+<body>
+    <div id="app"></div>
+    <script nonce="MjM2NjQ3NDk0MCw3MzM0NDYxNTA=">
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const response = await fetch('project.json');
+                const projectData = await response.json();
+                const pipeline = new ScrollyPipeline({
+                    container: document.getElementById('app'),
+                    data: projectData
+                });
+            } catch (e) {
+                console.error("Failed to initialize scrolly pipeline:", e);
+                document.body.innerHTML = '<div style="padding:40px; text-align:center;"><h1>Failed to load project</h1><p>' + e.message + '</p></div>';
+            }
+        });
+    </script>
+</body>
+</html>
