@@ -338,6 +338,8 @@
       // Splines
       let camSpline = null;
       let lookSpline = null;
+      // Must be declared before init() — used inside it
+      const isInstant = new URLSearchParams(location.search).get("instant") === "1";
       init();
 
       function init() {
@@ -882,8 +884,6 @@
     ════════════════════════════════════════════════════════════════ */
       let currentTextIndex = -1;
       let lenis = null;
-
-      const isInstant = new URLSearchParams(location.search).get("instant") === "1";
 
       function startExperience() {
         window.__experienceStarted = true; // signals early render loop to exit
