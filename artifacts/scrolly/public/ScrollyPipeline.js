@@ -482,19 +482,22 @@ class ScrollyPipeline {
         this.textureLoader.crossOrigin = 'anonymous';
 
         // Animated GIF — draw into a canvas each frame so Three.js reads live pixel data.
+        // Canvas stays fixed at 512×512; drawImage scales the GIF to fit.
         this.gifCanvas = document.createElement('canvas');
         this.gifCanvas.width = 512;
         this.gifCanvas.height = 512;
         this.gifCtx = this.gifCanvas.getContext('2d');
+
+        // Must be in the DOM so the browser keeps advancing GIF frames
         this.gifImage = document.createElement('img');
-        this.gifImage.onload = () => {
-            // Size canvas to match GIF once dimensions are known
-            this.gifCanvas.width  = this.gifImage.naturalWidth  || 512;
-            this.gifCanvas.height = this.gifImage.naturalHeight || 512;
-        };
+        this.gifImage.style.cssText = 'position:fixed;top:-9999px;left:-9999px;pointer-events:none;';
+        this.gifImage.onerror = (e) => console.warn('[SP] GIF failed to load', e);
+        this.gifImage.onload  = () => console.log('[SP] GIF loaded, size:', this.gifImage.naturalWidth, this.gifImage.naturalHeight);
         this.gifImage.src = '/textures/Carbonfire.gif';
+        document.body.appendChild(this.gifImage);
+
         this.gifTexture = new THREE.CanvasTexture(this.gifCanvas);
-        this.gifTexture.flipY = false;
+        this.gifTexture.flipY = true;   // match original screen texture convention
         this._setTextureSRGB(this.gifTexture);
 
         // 18 Glass-Displacement images for the curved cylinder screens (served locally)
@@ -612,10 +615,13 @@ class ScrollyPipeline {
                 if (isCharScreen) {
                     // Carbonfire GIF — animated, fitted to screen
                     mats.forEach(mat => {
+                        mat.color.set(0xffffff);     // no dark-color multiplication
                         mat.map = this.gifTexture;
                         mat.emissiveMap = this.gifTexture;
                         mat.emissive = new THREE.Color(0xffffff);
                         mat.emissiveIntensity = 1.2;
+                        mat.transparent = false;
+                        mat.opacity = 1.0;
                         mat.needsUpdate = true;
                     });
                 } else if (isCylScreen) {
@@ -623,10 +629,13 @@ class ScrollyPipeline {
                     mats.forEach(mat => {
                         const tex = this.screenTextures[screenCounter % this.screenTextures.length];
                         screenCounter++;
+                        mat.color.set(0xffffff);
                         mat.map = tex;
                         mat.emissiveMap = tex;
                         mat.emissive = new THREE.Color(0xffffff);
                         mat.emissiveIntensity = 0.9;
+                        mat.transparent = false;
+                        mat.opacity = 1.0;
                         mat.needsUpdate = true;
                     });
                 }
