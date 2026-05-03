@@ -31,17 +31,21 @@ class ScrollyPipeline {
         this.curves = new Map();
         this._ppClasses = null;
 
-        this.init();
+        this.init().catch(e => console.error('[ScrollyPipeline] init() rejected:', e));
     }
 
     async init() {
+        console.log('[SP] init start');
         await this.loadGsap();
+        console.log('[SP] gsap done');
         await this.loadPostProcessing();
+        console.log('[SP] postprocessing done');
 
         this.setupPostProcessing();
         this.setupLighting();
         this.setupOverlay();
         this.setupKineticContent();
+        console.log('[SP] setup done');
 
         if (this.data.typography && this.data.typography.fonts) {
             this.data.typography.fonts.forEach(f => this.loadFont(f));
@@ -49,6 +53,7 @@ class ScrollyPipeline {
 
         try {
             await this.loadAllChapters();
+            console.log('[SP] chapters loaded, instances:', this.chapterInstances.size);
         } catch (e) {
             console.error('[ScrollyPipeline] loadAllChapters failed:', e);
         }
@@ -58,6 +63,7 @@ class ScrollyPipeline {
         window.addEventListener('resize', () => this.onResize());
         this.animate();
         this.update(0);
+        console.log('[SP] running');
     }
 
     loadGsap() {
@@ -510,22 +516,10 @@ class ScrollyPipeline {
                 this.mixers.push(mixer);
             }
 
-            const box = new THREE.Box3().setFromObject(model);
-            const size = new THREE.Vector3();
-            box.getSize(size);
-            const maxDim = Math.max(size.x, size.y, size.z) || 1;
-            const normScale = 10 / maxDim;
-            model.scale.set(normScale, normScale, normScale);
-
-            const newBox = new THREE.Box3().setFromObject(model);
-            const center = new THREE.Vector3();
-            newBox.getCenter(center);
-            model.position.x = -center.x;
-            model.position.z = -center.z;
-            model.position.y = -newBox.min.y;
-
+            // Do NOT auto-normalize — camera keyframes were recorded in the
+            // model's original coordinate space, so we preserve it exactly.
             const config = chapter.environment || {};
-            model.scale.multiplyScalar(config.modelScale || 1);
+            if (config.modelScale) model.scale.multiplyScalar(config.modelScale);
             if (config.modelPosition) model.position.add(new THREE.Vector3(...config.modelPosition));
             if (config.modelRotation) model.rotation.set(...config.modelRotation);
 
@@ -686,8 +680,8 @@ class ScrollyPipeline {
             if (model) this.scene.add(model);
 
             const config = currentChapter.environment || {};
-            if (!this.scene.background) this.scene.background = new THREE.Color();
-            this.scene.background.set(config.backgroundColor || '#030303');
+            // Keep canvas transparent — background is handled by CSS gradient
+            this.scene.background = null;
 
             this.ambientLight.intensity = config.ambientIntensity ?? 0.4;
             this.directionalLight.intensity = config.directionalIntensity ?? 1.2;
@@ -803,3 +797,6 @@ class ScrollyPipeline {
         }
     }
 }
+
+// Ensure class is accessible as a global regardless of module context
+window.ScrollyPipeline = ScrollyPipeline;

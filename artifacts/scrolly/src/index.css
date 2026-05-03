@@ -11,12 +11,20 @@
   padding: 0;
 }
 
-html, body {
+html {
   margin: 0;
   padding: 0;
-  background: #000;
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  padding: 0;
   color: #fff;
   overflow-x: hidden;
+  /* Gradient background always visible — shows through transparent Three.js canvas */
+  background: radial-gradient(ellipse at 30% 20%, #0d0620 0%, #050510 40%, #000008 100%);
+  background-attachment: fixed;
 }
 
 #root {
@@ -24,4 +32,11 @@ html, body {
   inset: 0;
   width: 100%;
   height: 100vh;
+}
+
+/* Three.js canvas should fill root and be transparent */
+#root canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
 }
