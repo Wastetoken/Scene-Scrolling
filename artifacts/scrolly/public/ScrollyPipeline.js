@@ -481,11 +481,19 @@ class ScrollyPipeline {
         this.textureLoader = new THREE.TextureLoader();
         this.textureLoader.crossOrigin = 'anonymous';
 
-        // Animated GIF for the character-facing screen (Cylinder019 / Cylinder013)
-        // Three.js animates it by setting needsUpdate = true every frame (see animate()).
+        // Animated GIF — draw into a canvas each frame so Three.js reads live pixel data.
+        this.gifCanvas = document.createElement('canvas');
+        this.gifCanvas.width = 512;
+        this.gifCanvas.height = 512;
+        this.gifCtx = this.gifCanvas.getContext('2d');
         this.gifImage = document.createElement('img');
+        this.gifImage.onload = () => {
+            // Size canvas to match GIF once dimensions are known
+            this.gifCanvas.width  = this.gifImage.naturalWidth  || 512;
+            this.gifCanvas.height = this.gifImage.naturalHeight || 512;
+        };
         this.gifImage.src = '/textures/Carbonfire.gif';
-        this.gifTexture = new THREE.Texture(this.gifImage);
+        this.gifTexture = new THREE.CanvasTexture(this.gifCanvas);
         this.gifTexture.flipY = false;
         this._setTextureSRGB(this.gifTexture);
 
@@ -741,7 +749,8 @@ class ScrollyPipeline {
             this.directionalLight.intensity = config.directionalIntensity ?? 1.2;
             this.renderer.toneMappingExposure = config.exposure ?? 1.0;
             if (this.bloomPass) {
-                this.bloomPass.intensity = config.bloomIntensity ?? 0.0;
+                // Three.js r128 UnrealBloomPass uses .strength not .intensity
+                this.bloomPass.strength = config.bloomIntensity ?? 0.0;
                 this.bloomPass.threshold = config.bloomThreshold ?? 0.85;
             }
         }
@@ -838,8 +847,9 @@ class ScrollyPipeline {
         const delta = this.clock.getDelta();
         if (this.mixers) this.mixers.forEach(m => m.update(delta));
 
-        // Tick the GIF texture every frame so the browser-decoded animation plays
-        if (this.gifTexture && this.gifImage && this.gifImage.complete) {
+        // Draw the current GIF frame onto the canvas so CanvasTexture picks it up
+        if (this.gifCtx && this.gifImage && this.gifImage.complete && this.gifImage.naturalWidth > 0) {
+            this.gifCtx.drawImage(this.gifImage, 0, 0, this.gifCanvas.width, this.gifCanvas.height);
             this.gifTexture.needsUpdate = true;
         }
 
