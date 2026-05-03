@@ -541,10 +541,22 @@ class ScrollyPipeline {
                 this.mixers.push(mixer);
             }
 
-            // Do NOT auto-normalize — camera keyframes were recorded in the
-            // model's original coordinate space, so we preserve it exactly.
+            const box = new THREE.Box3().setFromObject(model);
+            const size = new THREE.Vector3();
+            box.getSize(size);
+            const maxDim = Math.max(size.x, size.y, size.z) || 1;
+            const normScale = 10 / maxDim;
+            model.scale.set(normScale, normScale, normScale);
+
+            const newBox = new THREE.Box3().setFromObject(model);
+            const center = new THREE.Vector3();
+            newBox.getCenter(center);
+            model.position.x = -center.x;
+            model.position.z = -center.z;
+            model.position.y = -newBox.min.y;
+
             const config = chapter.environment || {};
-            if (config.modelScale) model.scale.multiplyScalar(config.modelScale);
+            model.scale.multiplyScalar(config.modelScale || 1);
             if (config.modelPosition) model.position.add(new THREE.Vector3(...config.modelPosition));
             if (config.modelRotation) model.rotation.set(...config.modelRotation);
 
