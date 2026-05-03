@@ -479,36 +479,36 @@ class ScrollyPipeline {
         }
 
         this.textureLoader = new THREE.TextureLoader();
+        this.textureLoader.crossOrigin = 'anonymous';
 
         // Animated GIF for the character-facing screen (Cylinder019 / Cylinder013)
         // Three.js animates it by setting needsUpdate = true every frame (see animate()).
         this.gifImage = document.createElement('img');
-        this.gifImage.crossOrigin = 'anonymous';
-        this.gifImage.src = 'https://pub-6738c828bef548d69b3f13bdd680b5b0.r2.dev/Carbonfire.gif';
+        this.gifImage.src = '/textures/Carbonfire.gif';
         this.gifTexture = new THREE.Texture(this.gifImage);
         this.gifTexture.flipY = false;
         this._setTextureSRGB(this.gifTexture);
 
-        // 18 Glass-Displacement images for the curved cylinder screens
+        // 18 Glass-Displacement images for the curved cylinder screens (served locally)
         const glassUrls = [
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/BlueAndBlack.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/CentralWhiteShineOnBlue.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/CentralGreenMuted.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/CentralBlueBreakthrough.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/CentralBlue.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/BluesAndPinkSwirl.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/BlueYellowAndPink.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/DarkGreenShine.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/DepressedAndWarmOne.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/DepressedAndWarmTwo.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/LightBlue.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/LookOutTheWindowBlur.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/MellowPeachFilm.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/MutedAndSoft.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/MutedWithRed.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/NakedAndMuted.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/NotFullyRipeLemon.png',
-            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/OrangeAndPinkNeon.png',
+            '/textures/glass/BlueAndBlack.png',
+            '/textures/glass/CentralWhiteShineOnBlue.png',
+            '/textures/glass/CentralGreenMuted.png',
+            '/textures/glass/CentralBlueBreakthrough.png',
+            '/textures/glass/CentralBlue.png',
+            '/textures/glass/BluesAndPinkSwirl.png',
+            '/textures/glass/BlueYellowAndPink.png',
+            '/textures/glass/DarkGreenShine.png',
+            '/textures/glass/DepressedAndWarmOne.png',
+            '/textures/glass/DepressedAndWarmTwo.png',
+            '/textures/glass/LightBlue.png',
+            '/textures/glass/LookOutTheWindowBlur.png',
+            '/textures/glass/MellowPeachFilm.png',
+            '/textures/glass/MutedAndSoft.png',
+            '/textures/glass/MutedWithRed.png',
+            '/textures/glass/NakedAndMuted.png',
+            '/textures/glass/NotFullyRipeLemon.png',
+            '/textures/glass/OrangeAndPinkNeon.png',
         ];
         this.screenTextures = glassUrls.map(url => {
             const tex = this.textureLoader.load(url);
@@ -587,13 +587,18 @@ class ScrollyPipeline {
                     }
                 });
 
-                // Classify mesh: character screen (GIF) vs curved cylinder screen (PNG)
+                // Classify mesh: character screen (GIF) vs curved cylinder screens (PNGs)
                 let isCharScreen = false;
                 let isCylScreen = false;
                 if (chapter.id === '99i88ff') {
-                    if (node.name.includes('Cylinder019') || node.name.includes('Cylinder013')) isCharScreen = true;
-                } else if (chapter.id === '2hvzfko') {
-                    if (node.name.includes('bands')) isCylScreen = true;
+                    // Cylinder013 = the flat screen behind the characters → animated GIF
+                    if (node.name === 'Cylinder013' || node.name === 'Cylinder013_1') {
+                        isCharScreen = true;
+                    }
+                    // Cylinder019 family = the 18 curved cylinder display screens → Glass PNGs
+                    else if (node.name.startsWith('Cylinder019')) {
+                        isCylScreen = true;
+                    }
                 }
 
                 if (isCharScreen) {
