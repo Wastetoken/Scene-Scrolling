@@ -50,16 +50,6 @@
         pointer-events: none;
       }
 
-      #text-container {
-        position: fixed;
-        bottom: 10vh;
-        left: 5vw;
-        z-index: 25;
-        pointer-events: none;
-        width: 90vw;
-        height: 200px;
-      }
-
       #ui-layer {
         position: fixed;
         inset: 0;
@@ -140,10 +130,15 @@
     </div>
 
     <div id="webgl-container"></div>
-    <div id="text-container"></div>
 
     <div id="ui-layer">
       <div id="info-container" class="building-info">
+        <h2
+          id="building-name"
+          class="font-display text-5xl font-bold uppercase tracking-tighter text-white leading-none"
+        >
+          &nbsp;
+        </h2>
         <div class="flex items-start gap-4 mt-4">
           <div
             id="building-index"
@@ -168,8 +163,6 @@
     <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
     <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
-    <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/FontLoader.js"></script>
-    <script src="https://unpkg.com/three@0.128.0/examples/js/geometries/TextGeometry.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
 
@@ -223,85 +216,6 @@
           desc: "Courtyard block with articulated facades and deep reveals",
         },
       ];
-      /* ════════════════════════════════════════════════════════════════
-       PARTICLE TEXT — fully preserved
-    ════════════════════════════════════════════════════════════════ */
-      let textCanvas, textCtx;
-      let targetParticles = [],
-        transitionProgress = 1,
-        loadedFont;
-      class TextParticle {
-        constructor(x, y) {
-          this.startX = x + (Math.random() - 0.5) * 200;
-          this.startY = y + (Math.random() - 0.5) * 200;
-          this.targetX = x;
-          this.targetY = y;
-          this.x = this.startX;
-          this.y = this.startY;
-          this.size = 2 + Math.random() * 3;
-          this.alpha = 0;
-        }
-        update(p) {
-          const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-          this.x = this.startX + (this.targetX - this.startX) * e;
-          this.y = this.startY + (this.targetY - this.startY) * e;
-          this.alpha = Math.min(1, e * 1.2);
-        }
-      }
-
-      function initTextScene() {
-        const el = document.getElementById("text-container");
-        const w = el.offsetWidth, h = el.offsetHeight;
-        const dpr = Math.min(devicePixelRatio, 2);
-        textCanvas = document.createElement("canvas");
-        textCanvas.width  = w * dpr;
-        textCanvas.height = h * dpr;
-        textCanvas.style.cssText = "width:100%;height:100%;display:block;";
-        textCtx = textCanvas.getContext("2d");
-        textCtx.scale(dpr, dpr);
-        el.appendChild(textCanvas);
-        new THREE.FontLoader().load(
-          "https://threejs.org/examples/fonts/helvetiker_bold.typeface.json",
-          (f) => { loadedFont = f; },
-        );
-      }
-
-      function setText(text) {
-        if (!loadedFont) return;
-        const shapes = loadedFont.generateShapes(text, 40);
-        const pts = [];
-        shapes.forEach((s) =>
-          s.getPoints(5).forEach((p) =>
-            pts.push({
-              x: p.x,
-              y: p.y,
-            }),
-          ),
-        );
-        targetParticles = pts.map((p) => new TextParticle(p.x + 50, p.y + 80));
-        transitionProgress = 0;
-      }
-
-      function updateTextParticles() {
-        if (transitionProgress < 1)
-          transitionProgress = Math.min(1, transitionProgress + 0.02);
-        targetParticles.forEach((p) => p.update(transitionProgress));
-      }
-
-      function renderTextScene() {
-        if (!textCtx) return;
-        const w = textCanvas.width / Math.min(devicePixelRatio, 2);
-        const h = textCanvas.height / Math.min(devicePixelRatio, 2);
-        textCtx.clearRect(0, 0, w, h);
-        targetParticles.forEach((p) => {
-          textCtx.globalAlpha = p.alpha;
-          textCtx.fillStyle = "#000000";
-          textCtx.beginPath();
-          textCtx.arc(p.x, 200 - p.y, p.size, 0, Math.PI * 2);
-          textCtx.fill();
-        });
-        textCtx.globalAlpha = 1;
-      }
       /* ════════════════════════════════════════════════════════════════
        THREE.JS SCENE
     ════════════════════════════════════════════════════════════════ */
@@ -409,7 +323,6 @@
         floor.position.set(0, 0, -260);
         floor.receiveShadow = true;
         scene.add(floor);
-        initTextScene();
         loadBuildings();
         window.addEventListener("resize", () => {
           camera.aspect = innerWidth / innerHeight;
@@ -918,13 +831,9 @@
           lenis.raf(time);
           requestAnimationFrame(lenisRAF);
         })(performance.now());
-        const fontCheck = setInterval(() => {
-          if (loadedFont) {
-            clearInterval(fontCheck);
-            setText(buildingsData[0].name);
-            currentTextIndex = 0;
-          }
-        }, 100);
+        // Set first building name immediately — no font loading needed.
+        document.getElementById("building-name").innerText = buildingsData[0].name;
+        currentTextIndex = 0;
         /* ── Main render loop ─────────────────────────────────── */
         gsap.ticker.add(() => {
           /* STEP 1 — inner progress inertia
@@ -1019,22 +928,18 @@
           camera.quaternion.slerp(baseQ, 0.91);
           /* STEP 7 — render */
           renderer.render(scene, camera);
-          updateTextParticles();
-          renderTextScene();
           /* STEP 8 — UI */
           updateUI(rawScroll);
         });
       }
-      let currentTextIdx = -1;
-
       function updateUI(progress) {
         const idx = Math.min(
           buildingsData.length - 1,
           Math.floor(progress * buildingsData.length),
         );
         const d = buildingsData[idx];
-        if (idx !== currentTextIndex && loadedFont) {
-          setText(d.name);
+        if (idx !== currentTextIndex) {
+          document.getElementById("building-name").innerText = d.name;
           currentTextIndex = idx;
         }
         document.getElementById("building-desc").innerText = d.desc;
