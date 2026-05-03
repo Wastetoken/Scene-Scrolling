@@ -3,6 +3,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>New Building Types // Architectural Showcase</title>
+    <!-- Hide loader before first paint when arriving from the SVG wipe transition -->
+    <script>if(location.search.includes('instant=1'))document.documentElement.classList.add('instant-entry');</script>
+    <style>html.instant-entry #loader{display:none!important}</style>
 
     <link
       href="https://api.fontshare.com/v2/css?f[]=clash-display@200,400,600,700&f[]=general-sans@300,400,500&display=swap"
@@ -360,6 +363,20 @@
         document
           .getElementById("webgl-container")
           .appendChild(renderer.domElement);
+
+        // When arriving from the SVG wipe, start rendering immediately so
+        // there's a live scene (scene background + floor + lights) rather
+        // than black while the GLBs finish loading/parsing.
+        if (isInstant) {
+          camera.position.set(0, 12, 80);
+          camera.lookAt(0, 6, 0);
+          (function earlyRender() {
+            if (window.__experienceStarted) return; // hand off to main loop
+            renderer.render(scene, camera);
+            requestAnimationFrame(earlyRender);
+          })();
+        }
+
         const pmrem = new THREE.PMREMGenerator(renderer);
         new THREE.RGBELoader().load(
           "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_02_1k.hdr",
@@ -869,6 +886,7 @@
       const isInstant = new URLSearchParams(location.search).get("instant") === "1";
 
       function startExperience() {
+        window.__experienceStarted = true; // signals early render loop to exit
         if (isInstant) {
           // Assets were preloaded — ditch the loader immediately, no animation.
           const loaderEl = document.getElementById("loader");
