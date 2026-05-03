@@ -866,27 +866,35 @@
       let currentTextIndex = -1;
       let lenis = null;
 
+      const isInstant = new URLSearchParams(location.search).get("instant") === "1";
+
       function startExperience() {
-        gsap.to("#loader", {
-          y: "-100%",
-          duration: 1.2,
-          ease: "power4.inOut",
-        });
+        if (isInstant) {
+          // Assets were preloaded — ditch the loader immediately, no animation.
+          const loaderEl = document.getElementById("loader");
+          if (loaderEl) loaderEl.style.display = "none";
+        } else {
+          gsap.to("#loader", {
+            y: "-100%",
+            duration: 1.2,
+            ease: "power4.inOut",
+          });
+        }
         document.body.style.height = `${buildingsData.length * 420}vh`;
         buildSplines();
         /* ── Lenis smooth scroll ─────────────────────────────────
          lerp:0.08 — buttery 8% per frame catchup.
-         This is the outermost scroll smoothing layer.
+         Only pass options that Lenis v1.0.42 actually supports;
+         unknown keys (smooth/direction/gestureDirection) corrupt
+         the internal limit calculation and produce NaN progress,
+         which snaps the camera back to spline position 0.
       ─────────────────────────────────────────────────────── */
-        lenis = new Lenis({
-          lerp: 0.08,
-          smooth: true,
-          direction: "vertical",
-          gestureDirection: "vertical",
-          smoothTouch: false,
-        });
-        lenis.on("scroll", ({ progress }) => {
-          rawScroll = Math.max(0, Math.min(1, progress));
+        lenis = new Lenis({ lerp: 0.08, smoothTouch: false });
+        // Force Lenis to re-measure the new body height before first event
+        lenis.resize();
+        lenis.on("scroll", ({ scroll, limit }) => {
+          // Guard: if limit hasn't been calculated yet, skip to avoid NaN
+          if (limit > 0) rawScroll = Math.max(0, Math.min(1, scroll / limit));
         });
         (function lenisRAF(time) {
           lenis.raf(time);

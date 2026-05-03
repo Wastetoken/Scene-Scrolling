@@ -71,6 +71,29 @@ function addScrollHint() {
   }, { passive: true });
 }
 
+// All remote assets Next-Scroll.html needs — fetch them into browser cache early
+const NEXT_SCENE_ASSETS = [
+  "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Tall%20skyscrapers%201.glb",
+  "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Mid-size%20skyscrapers%203.glb",
+  "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Tall%20skyscrapers%202.glb",
+  "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Tall%20skyscrapers%203.glb",
+  "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Tall%20skyscrapers%204.glb",
+  "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Tall%20skyscrapers%205.glb",
+  "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Mid-size%20skyscrapers%201.glb",
+  "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Mid-size%20skyscrapers%202.glb",
+  "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_02_1k.hdr",
+];
+
+function preloadNextScene() {
+  // Wait 3 s so the main 3D experience gets first crack at bandwidth,
+  // then silently prime the cache for every asset Next-Scroll needs.
+  setTimeout(() => {
+    NEXT_SCENE_ASSETS.forEach(url => {
+      fetch(url, { cache: "force-cache" } as RequestInit).catch(() => {});
+    });
+  }, 3000);
+}
+
 // SVG paths for the wipe transition (from the codepen)
 const TRANSITION_PATHS = {
   unfilled:  "M 0 0 h 0 c 0 50 0 50 0 100 H 0 V 0 Z",
@@ -122,9 +145,10 @@ function setupTransition(pipeline: any) {
 
       if (t >= 1 && !navigated) {
         navigated = true;
-        // Small delay so the fill is fully painted before navigating
+        // Small delay so the fill is fully painted before navigating.
+        // ?instant=1 tells Next-Scroll to skip the loader — assets are already cached.
         setTimeout(() => {
-          window.location.href = "/Next-Scroll.html";
+          window.location.href = "/Next-Scroll.html?instant=1";
         }, 80);
       }
     }, { passive: true });
@@ -144,6 +168,7 @@ function launch() {
     const pipeline = new (window as any).ScrollyPipeline({ container, data });
     addScrollHint();
     setupTransition(pipeline);
+    preloadNextScene();
   } catch (err) {
     console.error("[init] FATAL:", err);
     const container = document.getElementById("root")!;
