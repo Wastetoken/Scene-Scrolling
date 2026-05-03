@@ -1,0 +1,1023 @@
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>New Building Types // Architectural Showcase</title>
+
+    <link
+      href="https://api.fontshare.com/v2/css?f[]=clash-display@200,400,600,700&f[]=general-sans@300,400,500&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ["Clash Display", "sans-serif"],
+              body: ["General Sans", "sans-serif"],
+            },
+            colors: {
+              "swiss-white": "#ECECEC",
+              "swiss-black": "#111111",
+              "swiss-red": "#FF2A2A",
+            },
+          },
+        },
+      };
+    </script>
+
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+
+    <style>
+      body {
+        margin: 0;
+        background: #ececec;
+        overflow-x: hidden;
+      }
+
+      #webgl-container {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        pointer-events: none;
+      }
+
+      #text-container {
+        position: fixed;
+        bottom: 10vh;
+        left: 5vw;
+        z-index: 25;
+        pointer-events: none;
+        width: 90vw;
+        height: 200px;
+      }
+
+      #ui-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        pointer-events: none;
+        mix-blend-mode: difference;
+        color: #ececec;
+      }
+
+      #loader {
+        position: fixed;
+        inset: 0;
+        background: #111;
+        color: #ececec;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        z-index: 9999;
+      }
+
+      .loader-bar-bg {
+        width: 300px;
+        height: 2px;
+        background: #333;
+        margin-top: 20px;
+      }
+
+      .loader-bar-fill {
+        height: 100%;
+        width: 0%;
+        background: #ececec;
+      }
+
+      .building-info {
+        position: absolute;
+        bottom: 10vh;
+        left: 5vw;
+        opacity: 0;
+        transform: translateY(20px);
+        transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .building-info.active {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .progress-container {
+        position: fixed;
+        right: 40px;
+        top: 50%;
+        transform: translateY(-50%);
+        height: 30vh;
+        width: 2px;
+        background: rgba(255, 255, 255, 0.1);
+      }
+
+      .progress-bar {
+        width: 100%;
+        height: 0%;
+        background: #fff;
+      }
+    </style>
+  </head>
+
+  <body class="font-body">
+    <div id="loader">
+      <h1 class="font-display text-6xl uppercase tracking-tighter">
+        Loading Buildings
+      </h1>
+      <div class="loader-bar-bg">
+        <div class="loader-bar-fill" id="loader-fill"></div>
+      </div>
+      <div class="font-mono text-xs mt-4 opacity-50">
+        CALIBRATING ARCHITECTURAL SCALE...
+      </div>
+    </div>
+
+    <div id="webgl-container"></div>
+    <div id="text-container"></div>
+
+    <div id="ui-layer">
+      <div id="info-container" class="building-info">
+        <div class="flex items-start gap-4 mt-4">
+          <div
+            id="building-index"
+            class="font-mono text-sm border border-white/30 px-2 py-1"
+          >
+            01 / 08
+          </div>
+          <p
+            id="building-desc"
+            class="font-body text-sm max-w-sm opacity-80 uppercase"
+          >
+            Loading building data
+          </p>
+        </div>
+      </div>
+      <div class="progress-container">
+        <div class="progress-bar" id="page-progress"></div>
+      </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/FontLoader.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/geometries/TextGeometry.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
+
+    <script>
+      /* ════════════════════════════════════════════════════════════════
+     CONFIG & DATA
+  ════════════════════════════════════════════════════════════════ */
+      const config = {
+        spacing: 60,
+        targetSize: 8,
+      };
+      const buildingsData = [
+        {
+          url: "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Tall%20skyscrapers%201.glb",
+          name: "SLENDER TOWER",
+          desc: "Curtain-wall high-rise with stepped massing and clean vertical lines",
+        },
+        {
+          url: "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Mid-size%20skyscrapers%203.glb",
+          name: "MID-RISE CORE",
+          desc: "Compact form with expressed structure and recessed glazing",
+        },
+        {
+          url: "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Tall%20skyscrapers%202.glb",
+          name: "TWIN PEAKS",
+          desc: "Twin-tower typology with linked podium and shared base",
+        },
+        {
+          url: "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Tall%20skyscrapers%203.glb",
+          name: "TERRACED CANTILEVER",
+          desc: "Stacked volumes with cantilevered setbacks and terraces",
+        },
+        {
+          url: "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Tall%20skyscrapers%204.glb",
+          name: "CROWN TOWER",
+          desc: "Signature crown element and articulated top; landmark silhouette",
+        },
+        {
+          url: "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Tall%20skyscrapers%205.glb",
+          name: "SETBACK TOWER",
+          desc: "Zoning-inspired setbacks with strong horizontal banding",
+        },
+        {
+          url: "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Mid-size%20skyscrapers%201.glb",
+          name: "PLAZA PODIUM",
+          desc: "Low-rise podium with tower above; mixed-use base",
+        },
+        {
+          url: "https://pub-a56d70d158b1414d83c3856ea210601c.r2.dev/Mid-size%20skyscrapers%202.glb",
+          name: "CORTILE BLOCK",
+          desc: "Courtyard block with articulated facades and deep reveals",
+        },
+      ];
+      /* ════════════════════════════════════════════════════════════════
+       PARTICLE TEXT — fully preserved
+    ════════════════════════════════════════════════════════════════ */
+      let textScene, textCamera, textRenderer;
+      let targetParticles = [],
+        transitionProgress = 1,
+        loadedFont;
+      class TextParticle {
+        constructor(x, y) {
+          this.startX = x + (Math.random() - 0.5) * 200;
+          this.startY = y + (Math.random() - 0.5) * 200;
+          this.targetX = x;
+          this.targetY = y;
+          this.x = this.startX;
+          this.y = this.startY;
+          this.size = 2 + Math.random() * 3;
+          this.alpha = 0;
+        }
+        update(p) {
+          const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+          this.x = this.startX + (this.targetX - this.startX) * e;
+          this.y = this.startY + (this.targetY - this.startY) * e;
+          this.alpha = Math.min(1, e * 1.2);
+        }
+      }
+
+      function initTextScene() {
+        textScene = new THREE.Scene();
+        const el = document.getElementById("text-container");
+        const w = el.offsetWidth,
+          h = el.offsetHeight;
+        textCamera = new THREE.OrthographicCamera(0, w, 0, h, 1, 1000);
+        textCamera.position.z = 100;
+        textRenderer = new THREE.WebGLRenderer({
+          alpha: true,
+          antialias: true,
+        });
+        textRenderer.setSize(w, h);
+        textRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        textRenderer.setClearColor(0x000000, 0);
+        el.appendChild(textRenderer.domElement);
+        new THREE.FontLoader().load(
+          "https://threejs.org/examples/fonts/helvetiker_bold.typeface.json",
+          (f) => {
+            loadedFont = f;
+          },
+        );
+      }
+
+      function setText(text) {
+        if (!loadedFont) return;
+        const shapes = loadedFont.generateShapes(text, 40);
+        const pts = [];
+        shapes.forEach((s) =>
+          s.getPoints(5).forEach((p) =>
+            pts.push({
+              x: p.x,
+              y: p.y,
+            }),
+          ),
+        );
+        targetParticles = pts.map((p) => new TextParticle(p.x + 50, p.y + 80));
+        transitionProgress = 0;
+      }
+
+      function updateTextParticles() {
+        if (transitionProgress < 1)
+          transitionProgress = Math.min(1, transitionProgress + 0.02);
+        targetParticles.forEach((p) => p.update(transitionProgress));
+      }
+
+      function renderTextScene() {
+        if (!textRenderer) return;
+        const cv = textRenderer.domElement;
+        const ctx = cv.getContext("2d", {
+          willReadFrequently: true,
+        });
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        targetParticles.forEach((p) => {
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = "#000000";
+          ctx.beginPath();
+          ctx.arc(
+            p.x * devicePixelRatio,
+            (200 - p.y) * devicePixelRatio,
+            p.size * devicePixelRatio,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+      }
+      /* ════════════════════════════════════════════════════════════════
+       THREE.JS SCENE
+    ════════════════════════════════════════════════════════════════ */
+      let scene, camera, renderer;
+      let loadedBuildings = [];
+      // Scroll
+      let rawScroll = 0;
+      let smoothScroll = 0;
+      // Camera live state
+      const camPos = new THREE.Vector3();
+      const camLook = new THREE.Vector3();
+      const camVel = new THREE.Vector3();
+      const prevPos = new THREE.Vector3();
+      // Spring-based lean state — position + velocity for each axis
+      // This gives natural overshoot and settle, not just lerp
+      let rollPos = 0,
+        rollVel = 0;
+      let pitchPos = 0,
+        pitchVel = 0;
+      // Splines
+      let camSpline = null;
+      let lookSpline = null;
+      init();
+
+      function init() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xe8eef4);
+        scene.fog = new THREE.FogExp2(0xe8eef4, 0.012);
+        camera = new THREE.PerspectiveCamera(
+          45,
+          innerWidth / innerHeight,
+          0.1,
+          1000,
+        );
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+        });
+        renderer.setSize(innerWidth, innerHeight);
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.9;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document
+          .getElementById("webgl-container")
+          .appendChild(renderer.domElement);
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        new THREE.RGBELoader().load(
+          "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_02_1k.hdr",
+          (hdr) => {
+            scene.environment = pmrem.fromEquirectangular(hdr).texture;
+            hdr.dispose();
+            pmrem.dispose();
+          },
+        );
+        scene.add(new THREE.AmbientLight(0xb8d4f0, 0.45));
+        const sun = new THREE.DirectionalLight(0xfff5e6, 1.6);
+        sun.position.set(35, 55, 25);
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(4096, 4096);
+        sun.shadow.radius = 3;
+        sun.shadow.bias = -0.0001;
+        sun.shadow.camera.near = -700;
+        sun.shadow.camera.far = 700;
+        sun.shadow.camera.left = -200;
+        sun.shadow.camera.right = 200;
+        sun.shadow.camera.top = 200;
+        sun.shadow.camera.bottom = -200;
+        sun.shadow.camera.updateProjectionMatrix();
+        sun.target.position.set(0, 0, -260);
+        scene.add(sun.target);
+        scene.add(sun);
+        const skyFill = new THREE.DirectionalLight(0xcce5ff, 0.35);
+        skyFill.position.set(0, 40, 0);
+        scene.add(skyFill);
+        const groundFill = new THREE.DirectionalLight(0xe8e8e0, 0.25);
+        groundFill.position.set(-20, -5, -100);
+        scene.add(groundFill);
+        const floor = new THREE.Mesh(
+          new THREE.PlaneGeometry(220, 520),
+          new THREE.MeshStandardMaterial({
+            color: 0xd4d8dc,
+            roughness: 0.85,
+            metalness: 0.02,
+          }),
+        );
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.set(0, 0, -260);
+        floor.receiveShadow = true;
+        scene.add(floor);
+        initTextScene();
+        loadBuildings();
+        window.addEventListener("resize", () => {
+          camera.aspect = innerWidth / innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(innerWidth, innerHeight);
+        });
+      }
+
+      function normalizeModel(model) {
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const scale = config.targetSize / Math.max(size.x, size.y, size.z);
+        model.scale.setScalar(scale);
+        box.setFromObject(model);
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        model.position.sub(center);
+        box.setFromObject(model);
+        model.position.y -= box.min.y;
+      }
+
+      function loadBuildings() {
+        const loader = new THREE.GLTFLoader();
+        const draco = new THREE.DRACOLoader();
+        draco.setDecoderPath("https://www.gstatic.com/draco/v1/decoders/");
+        loader.setDRACOLoader(draco);
+        let count = 0;
+        buildingsData.forEach((data, i) => {
+          loader.load(data.url, (gltf) => {
+            const model = gltf.scene;
+            model.traverse((o) => {
+              if (o.isMesh) {
+                o.castShadow = true;
+                o.receiveShadow = true;
+              }
+            });
+            normalizeModel(model);
+            model.position.z = -i * config.spacing;
+            scene.add(model);
+            loadedBuildings[i] = model;
+            count++;
+            document.getElementById("loader-fill").style.width =
+              (count / buildingsData.length) * 100 + "%";
+            if (count === buildingsData.length) startExperience();
+          });
+        });
+      }
+      /* ════════════════════════════════════════════════════════════════
+       CONTINUOUS RIBBON PATH
+       ──────────────────────────────────────────────────────────────
+       The core insight fixing "pieced together" feel:
+
+       CatmullRom computes tangents from NEIGHBORS. If adjacent
+       control points create a direction reversal — even a subtle
+       one — you get a kink. The previous version built each
+       building's orbit and each transit in isolation, then stapled
+       them together. The staple is always visible.
+
+       The fix: treat the entire flight as ONE parametric ribbon.
+       Every control point is computed so it continues the direction
+       established by its predecessor. Specifically:
+
+       1.  ORBIT APPROACH — the drone arrives at each building from
+           the direction it was already traveling (transit exit tangent
+           = orbit entry tangent). No direction snap.
+
+       2.  ORBIT ARC — dense angular sampling of a circular arc.
+           The arc's start angle is chosen to match the incoming
+           transit direction so the CatmullRom neighborhood (prev 2
+           pts) creates a smooth tangent into the arc.
+
+       3.  ORBIT EXIT — the last orbit point's position defines the
+           outgoing tangent direction. The first transit point is
+           placed ALONG that tangent, not at an arbitrary position.
+
+       4.  TRANSIT — a 3-point Bézier-style bridge (expressed as
+           CatmullRom control points) that respects both the exit
+           tangent of the current orbit and the entry tangent of the
+           next one. The bridge has a high-altitude apex with two
+           flanking points that "pull" the curve through it smoothly.
+
+       5.  ALTITUDE ENVELOPE — each building has a full height story:
+           low ground entry → face climb → crown pass → descent exit.
+           Altitude is encoded per-point, not per-phase, so changes
+           are always gradual from the spline's perspective.
+
+       6.  LOOK-AT RIBBON — a parallel spline for the look target.
+           It follows a gentler, slower altitude curve — the look
+           target lags the camera altitude by ~30% of the full range,
+           creating a natural gaze that reveals each building top-to-
+           bottom as the drone climbs and bottom-to-top as it dives.
+
+       SPLINE TYPE: CatmullRom with tension=0.0 (uniform parameterization).
+       Lower tension = less "pulling" between distant control points,
+       so dense local points dominate the curve shape. This prevents
+       the far-away high-altitude transit points from warping the
+       orbit arcs near buildings.
+    ════════════════════════════════════════════════════════════════ */
+      /*
+      Per-building personality.
+
+      R         — orbit radius
+      entryAng  — angle (rad) at which the drone arrives at the orbit circle.
+                   Must match the direction the transit exits to avoid kinks.
+      sweepAng  — total angle swept around the building (rad). Positive = CCW.
+      yLow      — altitude at orbit entry (ground-hugging pass)
+      yMid      — altitude at orbit midpoint (facade reveal height)
+      yHigh     — altitude at orbit peak (crown / above-roof pass)
+      lookLow   — look-at Y when camera is at yLow (look up: >yLow)
+      lookHigh  — look-at Y when camera is at yHigh (look across: ~yMid)
+
+      The entryAng values are chosen so consecutive orbits
+      connect with naturally smooth tangents. Each building's
+      exit angle (entryAng + sweepAng) determines the bearing
+      the transit must depart on, and the next building's
+      entryAng is set so the transit arrival bearing matches.
+    */
+      const BF = [
+        // 0 — SLENDER TOWER: approach from south-east, sweep CCW, big height range
+        {
+          R: 13,
+          entryAng: 0.2 * Math.PI,
+          sweepAng: Math.PI * 1.15,
+          yLow: 0.8,
+          yMid: 5.5,
+          yHigh: 10.0,
+          lookLow: 3.5,
+          lookHigh: 4.0,
+        },
+        // 1 — MID-RISE CORE: approach from north-west, tight CCW sweep
+        {
+          R: 11,
+          entryAng: 1.35 * Math.PI,
+          sweepAng: Math.PI * 0.8,
+          yLow: 0.5,
+          yMid: 3.0,
+          yHigh: 5.5,
+          lookLow: 2.0,
+          lookHigh: 2.5,
+        },
+        // 2 — TWIN PEAKS: approach from west, wide CW sweep, tallest building
+        {
+          R: 14,
+          entryAng: 0.9 * Math.PI,
+          sweepAng: -Math.PI * 1.3,
+          yLow: 1.2,
+          yMid: 6.0,
+          yHigh: 11.5,
+          lookLow: 4.5,
+          lookHigh: 5.0,
+        },
+        // 3 — TERRACED CANTILEVER: approach from east, CCW sweep
+        {
+          R: 12,
+          entryAng: 1.8 * Math.PI,
+          sweepAng: Math.PI * 1.0,
+          yLow: 0.7,
+          yMid: 4.8,
+          yHigh: 9.0,
+          lookLow: 3.2,
+          lookHigh: 4.0,
+        },
+        // 4 — CROWN TOWER: approach from south, CW sweep, max yHigh for drama
+        {
+          R: 13,
+          entryAng: 0.55 * Math.PI,
+          sweepAng: -Math.PI * 1.2,
+          yLow: 1.0,
+          yMid: 5.8,
+          yHigh: 12.0,
+          lookLow: 4.0,
+          lookHigh: 5.5,
+        },
+        // 5 — SETBACK TOWER: approach from north, CCW sweep
+        {
+          R: 11,
+          entryAng: 1.6 * Math.PI,
+          sweepAng: Math.PI * 0.85,
+          yLow: 0.6,
+          yMid: 3.5,
+          yHigh: 7.0,
+          lookLow: 2.5,
+          lookHigh: 3.0,
+        },
+        // 6 — PLAZA PODIUM: approach from west, CW sweep, lower building
+        {
+          R: 12,
+          entryAng: 1.05 * Math.PI,
+          sweepAng: -Math.PI * 1.05,
+          yLow: 0.8,
+          yMid: 3.8,
+          yHigh: 6.5,
+          lookLow: 2.8,
+          lookHigh: 3.5,
+        },
+        // 7 — CORTILE BLOCK: approach from south-west, gentle CCW sweep finale
+        {
+          R: 13,
+          entryAng: 0.3 * Math.PI,
+          sweepAng: Math.PI * 0.9,
+          yLow: 0.7,
+          yMid: 3.2,
+          yHigh: 5.5,
+          lookLow: 2.2,
+          lookHigh: 2.8,
+        },
+      ];
+      /*
+      Per-transit personality.
+      crY     — cruise altitude at transit apex (absolute peak of journey)
+      dX,dZ   — lateral drift at apex (makes each corridor visually unique)
+      The transit bridge has 5 points: exit_tangent, ramp, apex, dive, entry_tangent.
+      All positions are computed geometrically from orbit exit/entry angles
+      so tangent continuity is guaranteed.
+    */
+      const TR = [
+        {
+          crY: 13.5,
+          dX: 6.0,
+          dZ: 4.0,
+        },
+        {
+          crY: 11.0,
+          dX: -5.0,
+          dZ: 7.0,
+        },
+        {
+          crY: 14.0,
+          dX: 7.5,
+          dZ: -5.0,
+        },
+        {
+          crY: 12.5,
+          dX: -6.5,
+          dZ: 5.5,
+        },
+        {
+          crY: 15.0,
+          dX: 5.0,
+          dZ: -8.0,
+        },
+        {
+          crY: 11.5,
+          dX: -8.0,
+          dZ: 3.5,
+        },
+        {
+          crY: 10.5,
+          dX: 5.5,
+          dZ: 5.5,
+        },
+      ];
+
+      function buildSplines() {
+        const n = loadedBuildings.length;
+        const camPts = [];
+        const lookPts = [];
+        // ── Helper: push a cam+look pair ──────────────────────────
+        const push = (cx, cy, cz, lx, ly, lz) => {
+          camPts.push(new THREE.Vector3(cx, cy, cz));
+          lookPts.push(new THREE.Vector3(lx, ly, lz));
+        };
+        // ── Smooth altitude curve inside an orbit ─────────────────
+        // Given normalized t in [0,1] around the orbit, returns Y.
+        // Shape: starts at yLow, peaks at yHigh around t=0.55-0.65,
+        // then descends back toward yLow on exit.
+        // Using a custom curve: sine-based with an asymmetric peak.
+        function orbitY(f, t) {
+          // Asymmetric bell: rises faster than it falls
+          // Peak is at t≈0.55 rather than t=0.5
+          const peak = 0.55;
+          if (t <= peak) {
+            const s = t / peak; // 0→1 over first 55%
+            const e = s * s * (3 - 2 * s); // smoothstep
+            return f.yLow + (f.yHigh - f.yLow) * e;
+          } else {
+            const s = (t - peak) / (1 - peak); // 0→1 over last 45%
+            const e = s * s * (3 - 2 * s); // smoothstep
+            return f.yHigh + (f.yLow + 0.8 - f.yHigh) * e;
+            // Exit altitude is yLow+0.8, not yLow — keeps a little
+            // height so the transit pull-up doesn't start from zero
+          }
+        }
+        // ── Matching look-at altitude ─────────────────────────────
+        // Look target altitude is inversely related to camera altitude:
+        // when drone is low → look up (lookLow > yLow)
+        // when drone is high → look at building mid (lookHigh ≈ yMid)
+        function lookY(f, t) {
+          const cy = orbitY(f, t);
+          // Normalize camera Y to [0,1] in its range
+          const norm = (cy - f.yLow) / (f.yHigh - f.yLow);
+          return f.lookLow + (f.lookHigh - f.lookLow) * norm;
+        }
+        // ── Build each building's orbit section ───────────────────
+        // ORBIT_STEPS: how many control points per orbit.
+        // More points = finer altitude resolution + smoother CatmullRom
+        // neighborhoods at the joins. 14 gives ~every 8-10° of arc.
+        const ORBIT_STEPS = 14;
+        for (let i = 0; i < n; i++) {
+          const b = loadedBuildings[i];
+          const bx = b.position.x,
+            bz = b.position.z;
+          const f = BF[i];
+          const { R, entryAng, sweepAng, yLow } = f;
+          for (let s = 0; s <= ORBIT_STEPS; s++) {
+            const t = s / ORBIT_STEPS; // 0..1 across orbit
+            const ang = entryAng + sweepAng * t; // current angle on orbit circle
+            const cx = bx + Math.cos(ang) * R;
+            const cz = bz + Math.sin(ang) * R;
+            const cy = orbitY(f, t);
+            // Look-at always points toward building center at computed height
+            const ly = lookY(f, t);
+            push(cx, cy, cz, bx, ly, bz);
+          }
+          // ── TRANSIT to next building ─────────────────────────────
+          if (i >= n - 1) continue;
+          const nb = loadedBuildings[i + 1];
+          const nbx = nb.position.x,
+            nbz = nb.position.z;
+          const nf = BF[i + 1];
+          const tr = TR[i];
+          // Exit angle of current orbit (= entryAng + sweepAng)
+          const exitAng = entryAng + sweepAng;
+          // Entry angle of next orbit
+          const nextEntryAng = nf.entryAng;
+          // Exit tangent direction (unit vector, CCW perpendicular to radius at exit)
+          // For a circle, tangent at angle θ is (-sin θ, cos θ) scaled by sign of sweep
+          const sweepSign = Math.sign(sweepAng);
+          const exitTanX = -Math.sin(exitAng) * sweepSign;
+          const exitTanZ = Math.cos(exitAng) * sweepSign;
+          // Similarly for next orbit entry tangent
+          const nextSweepSign = Math.sign(nf.sweepAng);
+          const entryTanX = -Math.sin(nextEntryAng) * nextSweepSign;
+          const entryTanZ = Math.cos(nextEntryAng) * nextSweepSign;
+          // Current orbit exit position
+          const exitX = bx + Math.cos(exitAng) * R;
+          const exitZ = bz + Math.sin(exitAng) * R;
+          const exitY = orbitY(f, 1.0); // = yLow+0.8
+          // Next orbit entry position
+          const entryX = nbx + Math.cos(nextEntryAng) * nf.R;
+          const entryZ = nbz + Math.sin(nextEntryAng) * nf.R;
+          const entryY = orbitY(nf, 0.0); // = nf.yLow
+          // Straight-line transit length (used to scale tangent handle lengths)
+          const transitDist = Math.sqrt(
+            (entryX - exitX) ** 2 +
+              (entryY - exitY) ** 2 +
+              (entryZ - exitZ) ** 2,
+          );
+          // Handle length: 30% of transit distance on each side
+          // This ensures the tangent vectors have "reach" proportional
+          // to the distance, preventing the kink that occurs when handle
+          // length is mismatched with control point spacing.
+          const handleLen = transitDist * 0.3;
+          /* ── 5-point transit bridge ──────────────────────────────
+
+           Point A: Exit tangent handle
+             Placed one handleLen along the orbit exit tangent
+             from the orbit exit position. This pulls the CatmullRom
+             curve OUT of the orbit cleanly — the spline reads the
+             previous orbit point + A as a smooth continuing direction.
+
+           Point B: Ramp midpoint
+             Halfway to apex, biased toward A's side.
+             Altitude: lerp from exitY to crY, weighted toward exit.
+             This ensures the climb curve is concave-up (accelerating)
+             rather than linear, matching real drone climb behavior.
+
+           Point C: APEX
+             Highest point of the journey. Laterally drifted.
+             Look target aimed at next building.
+
+           Point D: Dive midpoint
+             Mirror of B — biased toward the entry side.
+             Altitude: steep fall from crY toward entryY.
+
+           Point E: Entry tangent handle
+             One handleLen BEHIND the next orbit entry, along the
+             REVERSE of the entry tangent. This pulls the CatmullRom
+             INTO the next orbit's start in exactly the right direction.
+
+           The key property: A and E are computed from orbit tangents,
+           not arbitrary positions. So the transition from orbit→transit
+           and transit→orbit is always tangent-continuous.
+        ─────────────────────────────────────────────────────── */
+          // Point A — exit tangent handle
+          const aX = exitX + exitTanX * handleLen;
+          const aZ = exitZ + exitTanZ * handleLen;
+          const aY = exitY + (tr.crY - exitY) * 0.22; // gentle start of climb
+          push(aX, aY, aZ, nbx, nf.lookLow * 0.6, nbz);
+          // Point B — ramp, 35% along transit, biased low
+          const bpX =
+            exitX +
+            (nbx - bx) * 0.32 +
+            exitTanX * handleLen * 0.4 +
+            tr.dX * 0.35;
+          const bpZ =
+            exitZ +
+            (nbz - bz) * 0.32 +
+            exitTanZ * handleLen * 0.4 +
+            tr.dZ * 0.35;
+          const bpY = exitY + (tr.crY - exitY) * 0.62;
+          push(bpX, bpY, bpZ, nbx, (nf.lookHigh + nf.lookLow) * 0.5, nbz);
+          // Point C — apex (highest point, lateral drift)
+          const apexX = (bx + nbx) * 0.5 + tr.dX;
+          const apexZ = (bz + nbz) * 0.5 + tr.dZ;
+          push(apexX, tr.crY, apexZ, nbx, nf.lookHigh, nbz);
+          // Point D — dive, 65% along transit, biased toward entry
+          const dpX =
+            entryX +
+            (bx - nbx) * 0.32 -
+            entryTanX * handleLen * 0.4 +
+            tr.dX * 0.35;
+          const dpZ =
+            entryZ +
+            (bz - nbz) * 0.32 -
+            entryTanZ * handleLen * 0.4 +
+            tr.dZ * 0.35;
+          const dpY = entryY + (tr.crY - entryY) * 0.58;
+          push(dpX, dpY, dpZ, nbx, nf.lookLow + 1.0, nbz);
+          // Point E — entry tangent handle (reverse of entry tangent)
+          const eX = entryX - entryTanX * handleLen;
+          const eZ = entryZ - entryTanZ * handleLen;
+          const eY = entryY + (tr.crY - entryY) * 0.18;
+          push(eX, eY, eZ, nbx, nf.lookLow * 0.8, nbz);
+          // NOTE: the next iteration's orbit s=0 point is the first
+          // orbit control point of building i+1, landing at entryX/Z/Y.
+          // Because E is placed along the reverse entry tangent,
+          // CatmullRom sees [D, E, orbitPt0, orbitPt1] as its neighborhood
+          // at the orbit start — and E→orbitPt0 is exactly the entry tangent
+          // direction. No kink.
+        }
+        // Build splines — tension=0.0 (uniform) prevents distant high-altitude
+        // transit points from warping the tight orbit arcs
+        camSpline = new THREE.CatmullRomCurve3(
+          camPts,
+          false,
+          "catmullrom",
+          0.0,
+        );
+        lookSpline = new THREE.CatmullRomCurve3(
+          lookPts,
+          false,
+          "catmullrom",
+          0.0,
+        );
+        // Initialise camera at spline start — no pop
+        const s0 = camSpline.getPoint(0);
+        const l0 = lookSpline.getPoint(0);
+        camera.position.copy(s0);
+        camPos.copy(s0);
+        camLook.copy(l0);
+        prevPos.copy(s0);
+        camera.lookAt(l0);
+      }
+      /* ════════════════════════════════════════════════════════════════
+       EXPERIENCE BOOT
+    ════════════════════════════════════════════════════════════════ */
+      let currentTextIndex = -1;
+      let lenis = null;
+
+      function startExperience() {
+        gsap.to("#loader", {
+          y: "-100%",
+          duration: 1.2,
+          ease: "power4.inOut",
+        });
+        document.body.style.height = `${buildingsData.length * 420}vh`;
+        buildSplines();
+        /* ── Lenis smooth scroll ─────────────────────────────────
+         lerp:0.08 — buttery 8% per frame catchup.
+         This is the outermost scroll smoothing layer.
+      ─────────────────────────────────────────────────────── */
+        lenis = new Lenis({
+          lerp: 0.08,
+          smooth: true,
+          direction: "vertical",
+          gestureDirection: "vertical",
+          smoothTouch: false,
+        });
+        lenis.on("scroll", ({ progress }) => {
+          rawScroll = Math.max(0, Math.min(1, progress));
+        });
+        (function lenisRAF(time) {
+          lenis.raf(time);
+          requestAnimationFrame(lenisRAF);
+        })(performance.now());
+        const fontCheck = setInterval(() => {
+          if (loadedFont) {
+            clearInterval(fontCheck);
+            setText(buildingsData[0].name);
+            currentTextIndex = 0;
+          }
+        }, 100);
+        /* ── Main render loop ─────────────────────────────────── */
+        gsap.ticker.add(() => {
+          /* STEP 1 — inner progress inertia
+           Additional 0.028 lerp on top of Lenis 0.08.
+           Creates a heavier, more deliberate drone body feel —
+           the camera takes slightly longer to respond to scroll
+           speed changes than Lenis alone would give.
+        */
+          smoothScroll += (rawScroll - smoothScroll) * 0.08;
+          /* STEP 2 — sample splines
+           Clamp avoids CatmullRom endpoint edge artifacts.
+        */
+          const t = Math.max(0.001, Math.min(0.999, smoothScroll));
+          const tPos = camSpline.getPoint(t);
+          const tLook = lookSpline.getPoint(t);
+          /* STEP 3 — position & look lerp
+           Camera pos: 0.08 (as specified)
+           Look target: 0.05 — slower than position, creating
+           a decoupled gimbal feel. When the drone dives, the
+           look target lags slightly below, emphasizing depth.
+        */
+          camPos.lerp(tPos, 0.03);
+          camLook.lerp(tLook, 0.01);
+          /* STEP 4 — frame velocity
+           Used to drive spring-based lean.
+        */
+          camVel.subVectors(camPos, prevPos);
+          prevPos.copy(camPos);
+          /* STEP 5 — apply position + base lookAt */
+          camera.position.copy(camPos);
+          camera.lookAt(camLook);
+          /* STEP 6 — spring-based drone lean
+           ─────────────────────────────────────────────────
+           WHY SPRING INSTEAD OF LERP:
+           A simple lerp accumulator (pos += (target-pos)*k)
+           approaches the target asymptotically but NEVER
+           overshoots. Real aircraft and drones overshoot:
+           the fuselage leans INTO a turn, then the inertia
+           carries it slightly past neutral when the turn ends,
+           before settling. A damped spring produces this.
+
+           Spring equation (per frame, discrete):
+             vel += (target - pos) * stiffness
+             vel *= damping
+             pos += vel
+
+           Stiffness: how hard the spring pulls toward target
+           Damping:   energy loss per frame (0=no loss, 1=frozen)
+           At damping=0.78, stiffness=0.06: well-damped overshoot,
+           settles in ~18 frames (~0.3s at 60fps). Feels deliberate.
+
+           ROLL  — banks into lateral (strafe) velocity
+                   cap ±18° — more visible than before (was ±10°)
+           PITCH — tilts with vertical velocity (climb/dive)
+                   cap ±16° — strong nose-up on climbs, nose-down on dives
+        */
+          const fwd = new THREE.Vector3();
+          camera.getWorldDirection(fwd);
+          const right = new THREE.Vector3()
+            .crossVectors(fwd, camera.up)
+            .normalize();
+          const lateralVel = camVel.dot(right);
+          const verticalVel = camVel.y;
+          // Target angles in degrees
+          const tRoll = THREE.MathUtils.clamp(-lateralVel * 680, -18, 18);
+          const tPitch = THREE.MathUtils.clamp(-verticalVel * 360, -16, 16);
+          // Spring step — roll
+          rollVel += (tRoll - rollPos) * 0.065;
+          rollVel *= 0.76; // damping
+          rollPos += rollVel;
+          // Spring step — pitch
+          pitchVel += (tPitch - pitchPos) * 0.055;
+          pitchVel *= 0.78; // pitch damps slightly slower (feels heavier)
+          pitchPos += pitchVel;
+          // Clamp accumulated positions (spring can overshoot slightly beyond target)
+          rollPos = THREE.MathUtils.clamp(rollPos, -22, 22);
+          pitchPos = THREE.MathUtils.clamp(pitchPos, -20, 20);
+          // Preserve the lookAt base quaternion
+          const baseQ = camera.quaternion.clone();
+          // Build and apply lean
+          const leanQ = new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(
+              pitchPos * (Math.PI / 180), // X: pitch
+              0, // Y: no yaw lean
+              rollPos * (Math.PI / 180), // Z: roll
+              "XYZ",
+            ),
+          );
+          camera.quaternion.multiply(leanQ);
+          // Slerp 91% back to base — lets 9% of lean through clearly
+          // (was 93%/94% before, this is noticeably more physical)
+          camera.quaternion.slerp(baseQ, 0.91);
+          /* STEP 7 — render */
+          renderer.render(scene, camera);
+          updateTextParticles();
+          renderTextScene();
+          /* STEP 8 — UI */
+          updateUI(rawScroll);
+        });
+      }
+      let currentTextIdx = -1;
+
+      function updateUI(progress) {
+        const idx = Math.min(
+          buildingsData.length - 1,
+          Math.floor(progress * buildingsData.length),
+        );
+        const d = buildingsData[idx];
+        if (idx !== currentTextIndex && loadedFont) {
+          setText(d.name);
+          currentTextIndex = idx;
+        }
+        document.getElementById("building-desc").innerText = d.desc;
+        document.getElementById("building-index").innerText =
+          `0${idx + 1} / 08`;
+        document.getElementById("info-container").classList.add("active");
+        document.getElementById("page-progress").style.height =
+          `${progress * 100}%`;
+      }
+    </script>
+  </body>
+</html>

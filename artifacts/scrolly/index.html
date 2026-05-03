@@ -19,6 +19,16 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- SVG page-transition overlay — driven by scroll after 3D ends -->
+    <svg id="svgt-overlay"
+         style="position:fixed;inset:0;width:100%;height:100%;z-index:9999;pointer-events:none;display:none;"
+         viewBox="0 0 100 100"
+         preserveAspectRatio="none">
+      <path id="svgt-path"
+            vector-effect="non-scaling-stroke"
+            d="M 0 0 h 0 c 0 50 0 50 0 100 H 0 V 0 Z"
+            fill="#000000"/>
+    </svg>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

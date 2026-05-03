@@ -71,6 +71,66 @@ function addScrollHint() {
   }, { passive: true });
 }
 
+// SVG paths for the wipe transition (from the codepen)
+const TRANSITION_PATHS = {
+  unfilled:  "M 0 0 h 0 c 0 50 0 50 0 100 H 0 V 0 Z",
+  inBetween: "M 0 0 h 43 c -60 55 140 65 0 100 H 0 V 0 Z",
+  filled:    "M 0 0 h 100 c 0 50 0 50 0 100 H 0 V 0 Z",
+};
+
+function setupTransition(pipeline: any) {
+  const svgEl  = document.getElementById("svgt-overlay") as SVGElement | null;
+  const pathEl = document.getElementById("svgt-path") as SVGPathElement | null;
+  if (!svgEl || !pathEl) return;
+
+  // Wait for GSAP to be loaded by the pipeline
+  const waitForGsap = (): Promise<void> =>
+    new Promise(resolve => {
+      if ((window as any).gsap) { resolve(); return; }
+      const id = setInterval(() => {
+        if ((window as any).gsap) { clearInterval(id); resolve(); }
+      }, 80);
+    });
+
+  waitForGsap().then(() => {
+    const gsap = (window as any).gsap;
+
+    pathEl.setAttribute("d", TRANSITION_PATHS.unfilled);
+
+    // Timeline: unfilled → inBetween (60% of scroll) → filled (100%)
+    const tl = gsap.timeline({ paused: true })
+      .to(pathEl, {
+        duration: 0.6,
+        ease: "power3.in",
+        attr: { d: TRANSITION_PATHS.inBetween },
+      }, 0)
+      .to(pathEl, {
+        duration: 0.4,
+        ease: "power2.inOut",
+        attr: { d: TRANSITION_PATHS.filled },
+      }, 0.6);
+
+    let navigated = false;
+
+    window.addEventListener("scroll", () => {
+      const t: number = (pipeline as any)._transitionProgress ?? 0;
+
+      if (t > 0) {
+        svgEl.style.display = "block";
+        tl.progress(t);
+      }
+
+      if (t >= 1 && !navigated) {
+        navigated = true;
+        // Small delay so the fill is fully painted before navigating
+        setTimeout(() => {
+          window.location.href = "/Next-Scroll.html";
+        }, 80);
+      }
+    }, { passive: true });
+  });
+}
+
 function launch() {
   try {
     if (typeof (window as any).ScrollyPipeline === "undefined") {
@@ -81,8 +141,9 @@ function launch() {
     const container = document.getElementById("root")!;
     container.style.cssText = "position:fixed;inset:0;width:100%;height:100vh;background:#000;overflow:hidden;";
     console.log("[init] launching ScrollyPipeline");
-    new (window as any).ScrollyPipeline({ container, data });
+    const pipeline = new (window as any).ScrollyPipeline({ container, data });
     addScrollHint();
+    setupTransition(pipeline);
   } catch (err) {
     console.error("[init] FATAL:", err);
     const container = document.getElementById("root")!;

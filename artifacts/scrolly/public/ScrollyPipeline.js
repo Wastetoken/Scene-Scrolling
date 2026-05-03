@@ -720,12 +720,21 @@ class ScrollyPipeline {
 
     setupScroll() {
         const totalHeight = this.chapters.length * 400;
-        document.body.style.height = totalHeight + 'vh';
+        const TRANSITION_VH = 200; // extra scroll space after 3D ends
+        document.body.style.height = (totalHeight + TRANSITION_VH) + 'vh';
+
+        // Pixel length of the 3D section (re-evaluated on resize so it stays correct)
+        const threeDMax = () => Math.max(1, (totalHeight / 100) * window.innerHeight - window.innerHeight);
+        const extraTotal = () => (TRANSITION_VH / 100) * window.innerHeight;
+
         window.addEventListener('scroll', () => {
             const scrollY = window.scrollY;
-            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-            this.scroll.target = maxScroll > 0 ? scrollY / maxScroll : 0;
-        });
+            const max3D = threeDMax();
+            // 3D progress clamps at 1.0 — camera stops at end of last chapter
+            this.scroll.target = Math.min(1, scrollY / max3D);
+            // Transition progress 0→1 exposed for external consumers
+            this._transitionProgress = Math.max(0, Math.min(1, (scrollY - max3D) / extraTotal()));
+        }, { passive: true });
     }
 
     onResize() {
