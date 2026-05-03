@@ -4,7 +4,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>New Building Types // Architectural Showcase</title>
     <!-- Hide loader before first paint when arriving from the SVG wipe transition -->
-    <script>if(location.search.includes('instant=1'))document.documentElement.classList.add('instant-entry');</script>
+    <script>
+      if(location.search.includes('instant=1'))document.documentElement.classList.add('instant-entry');
+      // Kill browser scroll-restoration and kill any momentum carried over
+      // from the previous page — without this, Lenis rubber-bands at position 0.
+      if('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      window.scrollTo(0, 0);
+    </script>
     <style>html.instant-entry #loader{display:none!important}</style>
 
     <link
