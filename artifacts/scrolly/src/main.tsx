@@ -134,26 +134,27 @@ function setupTransition(pipeline: any) {
       }, 0.6);
 
     let navigated = false;
+    let wipeStarted = false;
 
-    // Poll _transitionProgress every frame — do NOT rely on scroll events,
-    // because the user can stop scrolling with the SVG fully filled and
-    // no further scroll events will fire, leaving navigation stuck forever.
+    // Poll until the user enters the transition zone (t > 0), then
+    // auto-play the wipe at its natural speed and navigate on completion.
+    // Do NOT try to sync the wipe to scroll position — the user can never
+    // reliably reach a high scroll-fraction threshold before momentum bounce.
     (function poll() {
       const t: number = (pipeline as any)._transitionProgress ?? 0;
 
-      if (t > 0) {
+      if (t > 0 && !wipeStarted) {
+        wipeStarted = true;
         svgEl.style.display = "block";
-        tl.progress(Math.min(t, 1));
-      }
-
-      if (t >= 0.98 && !navigated) {
-        navigated = true;
-        // Small delay so the fill is fully painted before navigating.
-        // ?instant=1 tells Next-Scroll to skip the loader — assets are already cached.
-        setTimeout(() => {
-          window.location.href = "/Next-Scroll.html?instant=1";
-        }, 80);
-        return; // stop polling after navigation queued
+        // Play the full wipe (~1 s) then navigate.
+        tl.eventCallback("onComplete", () => {
+          if (!navigated) {
+            navigated = true;
+            window.location.href = "/Next-Scroll.html?instant=1";
+          }
+        });
+        tl.play();
+        return; // stop polling — animation drives it from here
       }
 
       requestAnimationFrame(poll);
