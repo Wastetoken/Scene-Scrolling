@@ -720,20 +720,19 @@ class ScrollyPipeline {
 
     setupScroll() {
         const totalHeight = this.chapters.length * 400;
-        const TRANSITION_VH = 200; // extra scroll space after 3D ends
+        const TRANSITION_VH = 80; // extra scroll space after 3D ends (short = no "stuck" feeling)
         document.body.style.height = (totalHeight + TRANSITION_VH) + 'vh';
 
         // Pixel length of the 3D section (re-evaluated on resize so it stays correct)
-        const threeDMax = () => Math.max(1, (totalHeight / 100) * window.innerHeight - window.innerHeight);
-        const extraTotal = () => (TRANSITION_VH / 100) * window.innerHeight;
+        this._threeDMax  = () => Math.max(1, (totalHeight / 100) * window.innerHeight - window.innerHeight);
+        this._extraTotal = () => (TRANSITION_VH / 100) * window.innerHeight;
+        this._transitionProgress = 0;
 
         window.addEventListener('scroll', () => {
             const scrollY = window.scrollY;
-            const max3D = threeDMax();
+            const max3D = this._threeDMax();
             // 3D progress clamps at 1.0 — camera stops at end of last chapter
             this.scroll.target = Math.min(1, scrollY / max3D);
-            // Transition progress 0→1 exposed for external consumers
-            this._transitionProgress = Math.max(0, Math.min(1, (scrollY - max3D) / extraTotal()));
         }, { passive: true });
     }
 
@@ -873,6 +872,16 @@ class ScrollyPipeline {
         const timeConstant = 0.48;
         const lerpFactor = 1 - Math.exp(-delta / timeConstant);
         this.scroll.offset += (this.scroll.target - this.scroll.offset) * lerpFactor;
+
+        // Recompute transition progress every frame — avoids stale-listener race where
+        // the external scroll handler fires before setupScroll's listener updates the value.
+        if (this._threeDMax) {
+            const max3D = this._threeDMax();
+            const extra = this._extraTotal();
+            this._transitionProgress = Math.max(0, Math.min(1,
+                (window.scrollY - max3D) / extra
+            ));
+        }
 
         this.update(this.scroll.offset);
 
