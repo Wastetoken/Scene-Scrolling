@@ -479,19 +479,44 @@ class ScrollyPipeline {
         }
 
         this.textureLoader = new THREE.TextureLoader();
-        this.screenTextures = [];
-        for (let i = 1; i <= 19; i++) {
-            const key = `screen_${i}.jpg`;
-            const dataUrl = this.assets[key];
-            if (dataUrl) {
-                const tex = this.textureLoader.load(dataUrl);
-                tex.flipY = true;
-                this._setTextureSRGB(tex);
-                this.screenTextures.push(tex);
-            } else {
-                this.screenTextures.push(this._transparentTexture());
-            }
-        }
+
+        // Animated GIF for the character-facing screen (Cylinder019 / Cylinder013)
+        // Three.js animates it by setting needsUpdate = true every frame (see animate()).
+        this.gifImage = document.createElement('img');
+        this.gifImage.crossOrigin = 'anonymous';
+        this.gifImage.src = 'https://pub-6738c828bef548d69b3f13bdd680b5b0.r2.dev/Carbonfire.gif';
+        this.gifTexture = new THREE.Texture(this.gifImage);
+        this.gifTexture.flipY = false;
+        this._setTextureSRGB(this.gifTexture);
+
+        // 18 Glass-Displacement images for the curved cylinder screens
+        const glassUrls = [
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/BlueAndBlack.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/CentralWhiteShineOnBlue.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/CentralGreenMuted.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/CentralBlueBreakthrough.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/CentralBlue.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/BluesAndPinkSwirl.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/BlueYellowAndPink.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/DarkGreenShine.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/DepressedAndWarmOne.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/DepressedAndWarmTwo.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/LightBlue.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/LookOutTheWindowBlur.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/MellowPeachFilm.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/MutedAndSoft.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/MutedWithRed.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/NakedAndMuted.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/NotFullyRipeLemon.png',
+            'https://pub-08da4348c3374e69879a944d84f167a2.r2.dev/Glass-Displacement/OrangeAndPinkNeon.png',
+        ];
+        this.screenTextures = glassUrls.map(url => {
+            const tex = this.textureLoader.load(url);
+            tex.flipY = true;
+            this._setTextureSRGB(tex);
+            return tex;
+        });
+
         let screenCounter = 0;
 
         for (const chapter of this.chapters) {
@@ -550,21 +575,33 @@ class ScrollyPipeline {
                     }
                 });
 
-                let isScreen = false;
+                // Classify mesh: character screen (GIF) vs curved cylinder screen (PNG)
+                let isCharScreen = false;
+                let isCylScreen = false;
                 if (chapter.id === '99i88ff') {
-                    if (node.name.includes('Cylinder019') || node.name.includes('Cylinder013')) isScreen = true;
+                    if (node.name.includes('Cylinder019') || node.name.includes('Cylinder013')) isCharScreen = true;
                 } else if (chapter.id === '2hvzfko') {
-                    if (node.name.includes('bands')) isScreen = true;
+                    if (node.name.includes('bands')) isCylScreen = true;
                 }
 
-                if (isScreen) {
+                if (isCharScreen) {
+                    // Carbonfire GIF — animated, fitted to screen
+                    mats.forEach(mat => {
+                        mat.map = this.gifTexture;
+                        mat.emissiveMap = this.gifTexture;
+                        mat.emissive = new THREE.Color(0xffffff);
+                        mat.emissiveIntensity = 1.2;
+                        mat.needsUpdate = true;
+                    });
+                } else if (isCylScreen) {
+                    // Glass Displacement PNGs — one per screen, cycling through 18
                     mats.forEach(mat => {
                         const tex = this.screenTextures[screenCounter % this.screenTextures.length];
                         screenCounter++;
                         mat.map = tex;
                         mat.emissiveMap = tex;
                         mat.emissive = new THREE.Color(0xffffff);
-                        mat.emissiveIntensity = 1.0;
+                        mat.emissiveIntensity = 0.9;
                         mat.needsUpdate = true;
                     });
                 }
@@ -783,6 +820,11 @@ class ScrollyPipeline {
 
         const delta = this.clock.getDelta();
         if (this.mixers) this.mixers.forEach(m => m.update(delta));
+
+        // Tick the GIF texture every frame so the browser-decoded animation plays
+        if (this.gifTexture && this.gifImage && this.gifImage.complete) {
+            this.gifTexture.needsUpdate = true;
+        }
 
         const timeConstant = 0.48;
         const lerpFactor = 1 - Math.exp(-delta / timeConstant);
