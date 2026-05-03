@@ -135,23 +135,29 @@ function setupTransition(pipeline: any) {
 
     let navigated = false;
 
-    window.addEventListener("scroll", () => {
+    // Poll _transitionProgress every frame — do NOT rely on scroll events,
+    // because the user can stop scrolling with the SVG fully filled and
+    // no further scroll events will fire, leaving navigation stuck forever.
+    (function poll() {
       const t: number = (pipeline as any)._transitionProgress ?? 0;
 
       if (t > 0) {
         svgEl.style.display = "block";
-        tl.progress(t);
+        tl.progress(Math.min(t, 1));
       }
 
-      if (t >= 1 && !navigated) {
+      if (t >= 0.98 && !navigated) {
         navigated = true;
         // Small delay so the fill is fully painted before navigating.
         // ?instant=1 tells Next-Scroll to skip the loader — assets are already cached.
         setTimeout(() => {
           window.location.href = "/Next-Scroll.html?instant=1";
         }, 80);
+        return; // stop polling after navigation queued
       }
-    }, { passive: true });
+
+      requestAnimationFrame(poll);
+    })();
   });
 }
 
