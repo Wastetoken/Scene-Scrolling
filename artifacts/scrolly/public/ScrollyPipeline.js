@@ -481,23 +481,23 @@ class ScrollyPipeline {
         this.textureLoader = new THREE.TextureLoader();
         this.textureLoader.crossOrigin = 'anonymous';
 
-        // Animated GIF — draw into a canvas each frame so Three.js reads live pixel data.
-        // Canvas stays fixed at 512×512; drawImage scales the GIF to fit.
-        this.gifCanvas = document.createElement('canvas');
-        this.gifCanvas.width = 512;
-        this.gifCanvas.height = 512;
-        this.gifCtx = this.gifCanvas.getContext('2d');
-
-        // Must be in the DOM so the browser keeps advancing GIF frames
-        this.gifImage = document.createElement('img');
-        this.gifImage.style.cssText = 'position:fixed;top:-9999px;left:-9999px;pointer-events:none;';
-        this.gifImage.onerror = (e) => console.warn('[SP] GIF failed to load', e);
-        this.gifImage.onload  = () => console.log('[SP] GIF loaded, size:', this.gifImage.naturalWidth, this.gifImage.naturalHeight);
-        this.gifImage.src = '/textures/Carbonfire.gif';
-        document.body.appendChild(this.gifImage);
-
-        this.gifTexture = new THREE.CanvasTexture(this.gifCanvas);
-        this.gifTexture.flipY = true;   // match original screen texture convention
+        // Animated GIF — TextureLoader creates an img-backed texture.
+        // Adding that img to the DOM ensures the browser advances GIF frames.
+        // Setting needsUpdate = true every frame re-uploads the current animated frame to GPU.
+        this.gifTexture = this.textureLoader.load(
+            '/textures/Carbonfire.gif',
+            (tex) => {
+                // tex.image is the HTMLImageElement the loader created
+                if (tex.image instanceof HTMLImageElement) {
+                    tex.image.style.cssText = 'position:fixed;top:-9999px;left:-9999px;pointer-events:none;width:1px;height:1px;';
+                    document.body.appendChild(tex.image);
+                    console.log('[SP] GIF loaded and in DOM, size:', tex.image.naturalWidth, tex.image.naturalHeight);
+                }
+            },
+            undefined,
+            (err) => console.warn('[SP] GIF load error:', err)
+        );
+        this.gifTexture.flipY = true;
         this._setTextureSRGB(this.gifTexture);
 
         // 18 Glass-Displacement images for the curved cylinder screens (served locally)
@@ -865,9 +865,8 @@ class ScrollyPipeline {
         const delta = this.clock.getDelta();
         if (this.mixers) this.mixers.forEach(m => m.update(delta));
 
-        // Draw the current GIF frame onto the canvas so CanvasTexture picks it up
-        if (this.gifCtx && this.gifImage && this.gifImage.complete && this.gifImage.naturalWidth > 0) {
-            this.gifCtx.drawImage(this.gifImage, 0, 0, this.gifCanvas.width, this.gifCanvas.height);
+        // Re-upload the current GIF frame to GPU every tick (only once image is loaded)
+        if (this.gifTexture && this.gifTexture.image && this.gifTexture.image.complete) {
             this.gifTexture.needsUpdate = true;
         }
 
