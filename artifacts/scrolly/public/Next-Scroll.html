@@ -226,7 +226,7 @@
       /* ════════════════════════════════════════════════════════════════
        PARTICLE TEXT — fully preserved
     ════════════════════════════════════════════════════════════════ */
-      let textScene, textCamera, textRenderer;
+      let textCanvas, textCtx;
       let targetParticles = [],
         transitionProgress = 1,
         loadedFont;
@@ -250,25 +250,19 @@
       }
 
       function initTextScene() {
-        textScene = new THREE.Scene();
         const el = document.getElementById("text-container");
-        const w = el.offsetWidth,
-          h = el.offsetHeight;
-        textCamera = new THREE.OrthographicCamera(0, w, 0, h, 1, 1000);
-        textCamera.position.z = 100;
-        textRenderer = new THREE.WebGLRenderer({
-          alpha: true,
-          antialias: true,
-        });
-        textRenderer.setSize(w, h);
-        textRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-        textRenderer.setClearColor(0x000000, 0);
-        el.appendChild(textRenderer.domElement);
+        const w = el.offsetWidth, h = el.offsetHeight;
+        const dpr = Math.min(devicePixelRatio, 2);
+        textCanvas = document.createElement("canvas");
+        textCanvas.width  = w * dpr;
+        textCanvas.height = h * dpr;
+        textCanvas.style.cssText = "width:100%;height:100%;display:block;";
+        textCtx = textCanvas.getContext("2d");
+        textCtx.scale(dpr, dpr);
+        el.appendChild(textCanvas);
         new THREE.FontLoader().load(
           "https://threejs.org/examples/fonts/helvetiker_bold.typeface.json",
-          (f) => {
-            loadedFont = f;
-          },
+          (f) => { loadedFont = f; },
         );
       }
 
@@ -295,26 +289,18 @@
       }
 
       function renderTextScene() {
-        if (!textRenderer) return;
-        const cv = textRenderer.domElement;
-        const ctx = cv.getContext("2d", {
-          willReadFrequently: true,
-        });
-        ctx.clearRect(0, 0, cv.width, cv.height);
+        if (!textCtx) return;
+        const w = textCanvas.width / Math.min(devicePixelRatio, 2);
+        const h = textCanvas.height / Math.min(devicePixelRatio, 2);
+        textCtx.clearRect(0, 0, w, h);
         targetParticles.forEach((p) => {
-          ctx.globalAlpha = p.alpha;
-          ctx.fillStyle = "#000000";
-          ctx.beginPath();
-          ctx.arc(
-            p.x * devicePixelRatio,
-            (200 - p.y) * devicePixelRatio,
-            p.size * devicePixelRatio,
-            0,
-            Math.PI * 2,
-          );
-          ctx.fill();
+          textCtx.globalAlpha = p.alpha;
+          textCtx.fillStyle = "#000000";
+          textCtx.beginPath();
+          textCtx.arc(p.x, 200 - p.y, p.size, 0, Math.PI * 2);
+          textCtx.fill();
         });
-        ctx.globalAlpha = 1;
+        textCtx.globalAlpha = 1;
       }
       /* ════════════════════════════════════════════════════════════════
        THREE.JS SCENE

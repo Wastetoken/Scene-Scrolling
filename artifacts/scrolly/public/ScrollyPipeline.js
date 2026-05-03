@@ -481,24 +481,24 @@ class ScrollyPipeline {
         this.textureLoader = new THREE.TextureLoader();
         this.textureLoader.crossOrigin = 'anonymous';
 
-        // Animated GIF — TextureLoader creates an img-backed texture.
-        // Adding that img to the DOM ensures the browser advances GIF frames.
-        // Setting needsUpdate = true every frame re-uploads the current animated frame to GPU.
-        this.gifTexture = this.textureLoader.load(
-            '/textures/Carbonfire.gif',
-            (tex) => {
-                // tex.image is the HTMLImageElement the loader created
-                if (tex.image instanceof HTMLImageElement) {
-                    tex.image.style.cssText = 'position:fixed;top:-9999px;left:-9999px;pointer-events:none;width:1px;height:1px;';
-                    document.body.appendChild(tex.image);
-                    console.log('[SP] GIF loaded and in DOM, size:', tex.image.naturalWidth, tex.image.naturalHeight);
-                }
-            },
-            undefined,
-            (err) => console.warn('[SP] GIF load error:', err)
-        );
-        this.gifTexture.flipY = true;
-        this._setTextureSRGB(this.gifTexture);
+        // MP4 VideoTexture for the character screen (Cylinder013).
+        // VideoTexture auto-updates frames — no needsUpdate required.
+        // Video must be muted for autoplay policy to allow play() without user gesture.
+        this.screenVideo = document.createElement('video');
+        this.screenVideo.src = 'https://pub-f741fb7b98024df48a8a6d8ac4804414.r2.dev/ANALOGUE_BOARDING_PASS_TREND_REPORT_SIZZLE_SCANNER_S1_V1.mp4';
+        this.screenVideo.crossOrigin = 'anonymous';
+        this.screenVideo.loop = true;
+        this.screenVideo.muted = true;
+        this.screenVideo.playsInline = true;
+        this.screenVideo.autoplay = true;
+        this.screenVideo.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;pointer-events:none;';
+        document.body.appendChild(this.screenVideo);
+        this.screenVideo.play().catch(e => console.warn('[SP] video autoplay blocked:', e));
+
+        this.videoTexture = new THREE.VideoTexture(this.screenVideo);
+        this.videoTexture.flipY = true;
+        this._setTextureSRGB(this.videoTexture);
+        console.log('[SP] video texture created');
 
         // 18 Glass-Displacement images for the curved cylinder screens (served locally)
         const glassUrls = [
@@ -613,11 +613,11 @@ class ScrollyPipeline {
                 }
 
                 if (isCharScreen) {
-                    // Carbonfire GIF — animated, fitted to screen
+                    // MP4 VideoTexture — fitted to character screen
                     mats.forEach(mat => {
-                        mat.color.set(0xffffff);     // no dark-color multiplication
-                        mat.map = this.gifTexture;
-                        mat.emissiveMap = this.gifTexture;
+                        mat.color.set(0xffffff);
+                        mat.map = this.videoTexture;
+                        mat.emissiveMap = this.videoTexture;
                         mat.emissive = new THREE.Color(0xffffff);
                         mat.emissiveIntensity = 1.2;
                         mat.transparent = false;
@@ -864,10 +864,7 @@ class ScrollyPipeline {
         const delta = this.clock.getDelta();
         if (this.mixers) this.mixers.forEach(m => m.update(delta));
 
-        // Re-upload the current GIF frame to GPU every tick (only once image is loaded)
-        if (this.gifTexture && this.gifTexture.image && this.gifTexture.image.complete) {
-            this.gifTexture.needsUpdate = true;
-        }
+        // VideoTexture auto-marks needsUpdate when the video has a new frame — nothing to do here.
 
         const timeConstant = 0.48;
         const lerpFactor = 1 - Math.exp(-delta / timeConstant);
