@@ -352,18 +352,18 @@
           .getElementById("webgl-container")
           .appendChild(renderer.domElement);
 
-        // When arriving from the SVG wipe, start rendering immediately so
-        // there's a live scene (scene background + floor + lights) rather
-        // than black while the GLBs finish loading/parsing.
-        if (isInstant) {
-          camera.position.set(0, 12, 80);
-          camera.lookAt(0, 6, 0);
-          (function earlyRender() {
-            if (window.__experienceStarted) return; // hand off to main loop
-            renderer.render(scene, camera);
-            requestAnimationFrame(earlyRender);
-          })();
-        }
+        // Start rendering immediately so there's always a live scene
+        // (background + floor + lights) rather than black while GLBs load.
+        camera.position.set(0, 12, 80);
+        camera.lookAt(0, 6, 0);
+        let _earlyRafId = null;
+        window.__cancelEarlyRender = () => {
+          if (_earlyRafId !== null) cancelAnimationFrame(_earlyRafId);
+        };
+        (function earlyRender() {
+          _earlyRafId = requestAnimationFrame(earlyRender);
+          renderer.render(scene, camera);
+        })();
 
         const pmrem = new THREE.PMREMGenerator(renderer);
         new THREE.RGBELoader().load(
@@ -438,24 +438,37 @@
         draco.setDecoderPath("https://www.gstatic.com/draco/v1/decoders/");
         loader.setDRACOLoader(draco);
         let count = 0;
+        function onSettled() {
+          count++;
+          const pct = (count / buildingsData.length) * 100;
+          const fillEl = document.getElementById("loader-fill");
+          if (fillEl) fillEl.style.width = pct + "%";
+          if (count === buildingsData.length) startExperience();
+        }
         buildingsData.forEach((data, i) => {
-          loader.load(data.url, (gltf) => {
-            const model = gltf.scene;
-            model.traverse((o) => {
-              if (o.isMesh) {
-                o.castShadow = true;
-                o.receiveShadow = true;
-              }
-            });
-            normalizeModel(model);
-            model.position.z = -i * config.spacing;
-            scene.add(model);
-            loadedBuildings[i] = model;
-            count++;
-            document.getElementById("loader-fill").style.width =
-              (count / buildingsData.length) * 100 + "%";
-            if (count === buildingsData.length) startExperience();
-          });
+          loader.load(
+            data.url,
+            (gltf) => {
+              const model = gltf.scene;
+              model.traverse((o) => {
+                if (o.isMesh) {
+                  o.castShadow = true;
+                  o.receiveShadow = true;
+                }
+              });
+              normalizeModel(model);
+              model.position.z = -i * config.spacing;
+              scene.add(model);
+              loadedBuildings[i] = model;
+              onSettled();
+            },
+            undefined,           // progress — unused
+            (_err) => {
+              // A GLB failed — still count it so startExperience() fires
+              // with whatever buildings did load successfully.
+              onSettled();
+            }
+          );
         });
       }
       /* ════════════════════════════════════════════════════════════════
@@ -872,7 +885,8 @@
       let lenis = null;
 
       function startExperience() {
-        window.__experienceStarted = true; // signals early render loop to exit
+        // Cancel the early render loop — GSAP ticker takes over from here.
+        if (typeof window.__cancelEarlyRender === "function") window.__cancelEarlyRender();
         if (isInstant) {
           // Assets were preloaded — ditch the loader immediately, no animation.
           const loaderEl = document.getElementById("loader");
